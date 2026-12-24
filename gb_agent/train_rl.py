@@ -18,6 +18,7 @@ def train_rl(
     state_dir: str | Path | None = None,
     out_dir: str | Path = "checkpoints",
     init_bc: str | Path | None = None,
+    resume_ckpt: str | Path | None = None,
     num_envs: int = 8,
     rollout_steps: int = 128,
     total_updates: int = 200,
@@ -38,7 +39,20 @@ def train_rl(
     device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
     use_amp = device.type == "cuda"
 
-    if init_bc and Path(init_bc).exists():
+    global_steps = 0
+    if resume_ckpt and Path(resume_ckpt).exists():
+        model, ckpt = load_checkpoint(resume_ckpt, device=device)
+        cfg = model.cfg
+        global_steps = int(ckpt.get("step", 0))
+        bc_anchor = None
+        if init_bc and Path(init_bc).exists():
+            bc_anchor, _ = load_checkpoint(init_bc, device=device)
+            bc_anchor.eval()
+            for p in bc_anchor.parameters():
+                p.requires_grad_(False)
+        value_warmup_updates = 0
+        print(f"Resumed PPO from {resume_ckpt} (step={global_steps})")
+    elif init_bc and Path(init_bc).exists():
         model, ckpt = load_checkpoint(init_bc, device=device)
         cfg = model.cfg
         bc_anchor = copy.deepcopy(model).eval()
@@ -50,7 +64,7 @@ def train_rl(
         model = GBAActorCritic(cfg).to(device)
         bc_anchor = None
         value_warmup_updates = 0
-        print("Starting PPO from scratch (no BC checkpoint provided)")
+        print("Starting PPO from scratch (pure RL)")
 
     envs = make_multi_game_vec_env(rom_dir, state_dir, num_envs=num_envs, cfg=cfg, max_steps=max_ep_steps)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, eps=1e-5)
@@ -69,7 +83,6 @@ def train_rl(
     done_buf = torch.zeros((T, N), dtype=torch.float32, device=device)
     val_buf = torch.zeros((T, N), dtype=torch.float32, device=device)
 
-    global_steps = 0
     t0 = time.time()
     print(f"RL training on {device} | envs={N} | rollout={T} | updates={total_updates}")
 

@@ -40,9 +40,8 @@ def main() -> None:
     emu = GBAEmulator(rom_path, state_path if state_path.exists() else None)
     emu.reset()
 
-    keys_held = key.KeyStateHandler()
+    held_keys: set[int] = set()
     window = pyglet.window.Window(240 * args.scale, 160 * args.scale, caption=f"gb-record | {rom_path.stem}")
-    window.push_handlers(keys_held)
 
     recording = False
     rec_frames: list[np.ndarray] = []
@@ -70,6 +69,7 @@ def main() -> None:
     @window.event
     def on_key_press(symbol, modifiers):
         nonlocal recording
+        held_keys.add(symbol)
         if symbol == key.F5:
             out = Path(args.state_dir) / f"{rom_path.stem}.state"
             emu.save_state(out)
@@ -87,10 +87,14 @@ def main() -> None:
                 flush_demo()
             window.close()
 
+    @window.event
+    def on_key_release(symbol, modifiers):
+        held_keys.discard(symbol)
+
     def current_action() -> np.ndarray:
         act = np.zeros(NUM_BUTTONS, dtype=np.uint8)
         for k, idx in KEY_MAP.items():
-            if keys_held[k]:
+            if k in held_keys:
                 act[idx] = 1
         return act
 
