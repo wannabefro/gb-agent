@@ -30,6 +30,8 @@ class GBAEmulator:
             raise FileNotFoundError(f"ROM not found: {self.rom_path}")
         self.state_path = Path(state_path) if state_path else None
         self.emu = retro.RetroEmulator(str(self.rom_path))
+        self._data = retro.data.GameData()
+        self.emu.configure_data(self._data)
         self._init_state: bytes | None = None
         if self.state_path and self.state_path.exists():
             self._init_state = self.state_path.read_bytes()
@@ -63,6 +65,11 @@ class GBAEmulator:
 
     def get_screen(self) -> np.ndarray:
         return self.emu.get_screen()
+
+    def get_ram_blocks(self) -> dict[int, bytes]:
+        """Return hardware-addressed GBA RAM blocks (0x02000000 EWRAM, 0x03000000 IWRAM, ...)."""
+        self._data.update_ram()
+        return self._data.memory.blocks
 
     def save_state(self, path: str | Path) -> Path:
         p = Path(path)

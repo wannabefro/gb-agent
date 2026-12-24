@@ -31,6 +31,7 @@ class GBAEnv(gym.Env):
         self.emu: GBAEmulator | None = None
         hook = REWARD_HOOKS.get(self.rom_path.stem)
         self.reward_fn = hook() if hook else UniversalExplorationReward()
+        self._uses_ram = bool(getattr(self.reward_fn, "uses_ram", False))
 
         self.frames: deque[np.ndarray] = deque(maxlen=self.cfg.frame_stack)
         self.steps = 0
@@ -54,24 +55,28 @@ class GBAEnv(gym.Env):
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
-        raw = self._ensure_emu().reset()
+        emu = self._ensure_emu()
+        raw = emu.reset()
         small = downsample_frame(raw)
         self.frames.clear()
         for _ in range(self.cfg.frame_stack):
             self.frames.append(small)
-        self.reward_fn.reset()
+        ram = emu.get_ram_blocks() if self._uses_ram else None
+        self.reward_fn.reset(ram)
         self.steps = 0
         return self._get_obs(), {"game": self.rom_path.stem}
 
     def step(self, action):
-        raw = self._ensure_emu().step(
+        emu = self._ensure_emu()
+        raw = emu.step(
             np.asarray(action, dtype=np.uint8), frame_skip=self.cfg.frame_skip
         )
         small = downsample_frame(raw)
         self.frames.append(small)
         self.steps += 1
 
-        reward = float(self.reward_fn(small))
+        ram = emu.get_ram_blocks() if self._uses_ram else None
+        reward = float(self.reward_fn(small, ram))
         terminated = False
         truncated = self.steps >= self.max_steps
         return self._get_obs(), reward, terminated, truncated, {"game": self.rom_path.stem}
