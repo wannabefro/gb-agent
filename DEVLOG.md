@@ -39,3 +39,8 @@ A living document of what we built, why we made each design call, and every real
    - *Fix:* Replaced `AsyncVectorEnv` with a minimal 45-line `SubprocGBAEnv` using `mp.get_context("spawn")` + top-level `_worker` in `gb_agent/env.py` + `Pipe` — zero CUDA-fork deadlock and zero IPython pickling issues.
 4. **Frame-1 GBA save-state infinite loop (the real hang culprit!):** When no `.state` file existed, `GBAEmulator.__init__` stepped 1 frame and snapshotted `get_state()`. On *Donkey Kong Country* (`donkey_kong_country.gba`), calling `set_state()` on a frame-1 snapshot (mid-BIOS/DMA init) caused mGBA to infinite-loop forever — which froze both Colab and local multi-process rollouts!
    - *Fix:* Warm up **60 frames** (1 second of GBA boot) before capturing `_init_state`. Verified across all 6 starter ROMs in 1.9s total.
+
+### 6. First End-to-End Multi-Game Visual RL Run (Colab L4)
+- **Runtime:** NVIDIA L4 (24 GB VRAM) + 12 vCPUs (High-RAM). Switched from A100 when A100 was unavailable; L4 turned out to be the sweet spot for our 6.89M-param model (~27.6 MB checkpoint) at ~5x lower credit burn.
+- **Result:** Installed `gb-agent` directly from `https://github.com/wannabefro/gb-agent`, pulled all 6 starter GBA ROMs, and completed a **20-update multi-game PPO run (12 parallel envs, 15,360 env steps = 61,440 GBA frames)** + inline H.264 MP4 replay in **72.8 seconds** with live Reward/Entropy plots and a 2×3 multi-game gameplay grid rendering in Colab.
+- **Next:** Record short gameplay start-states (`F5`) and human BC demos (`F9`) via `gb-record` on macOS so training starts in live gameplay instead of title screens, then run **Hybrid BC → PPO** with Google Drive checkpointing.
