@@ -18,6 +18,10 @@ def action10_to_mgba_mask(action: np.ndarray) -> np.ndarray:
     mask = np.zeros(12, dtype=np.uint8)
     for i, slot in enumerate(MGBA_MASK_INDICES):
         mask[slot] = 1 if action[i] > 0 else 0
+    # Prevent GBA soft-reset combo (A+B+START+SELECT) from rebooting to title screen
+    if mask[0] and mask[2] and mask[3] and mask[8]:
+        mask[2] = 0
+        mask[3] = 0
     return mask
 
 
