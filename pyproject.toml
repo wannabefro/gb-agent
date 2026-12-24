@@ -1,0 +1,25 @@
+[project]
+name = "gb-agent"
+version = "0.1.0"
+description = "Multi-game GBA Hybrid BC + RL agent"
+requires-python = ">=3.11"
+dependencies = [
+    "stable-retro>=1.0.2",
+    "torch>=2.2.0",
+    "numpy>=1.26.0",
+    "pillow>=10.0.0",
+    "gymnasium>=1.0.0",
+    "einops>=0.8.0",
+    "gdown>=5.2.0",
+]
+
+[project.scripts]
+gb-record = "gb_agent.record:main"
+gb-play = "gb_agent.play:main"
+gb-train-bc = "gb_agent.train_bc:main"
+gb-train-rl = "gb_agent.train_rl:main"
+gb-download = "gb_agent.emulator:download_cli"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
