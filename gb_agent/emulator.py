@@ -34,8 +34,12 @@ class GBAEmulator:
         if self.state_path and self.state_path.exists():
             self._init_state = self.state_path.read_bytes()
         else:
-            self.emu.set_button_mask(np.zeros(12, dtype=np.uint8))
-            self.emu.step()
+            # Step 60 boot frames before snapshotting: frame-1 GBA states can
+            # restore mid-BIOS/DMA and infinite-loop in mGBA (e.g. DKC).
+            zero = np.zeros(12, dtype=np.uint8)
+            for _ in range(60):
+                self.emu.set_button_mask(zero)
+                self.emu.step()
             self._init_state = self.emu.get_state()
 
     def reset(self) -> np.ndarray:
